@@ -15,7 +15,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _queryController = TextEditingController();
   String _query = '';
   String? _selectedConnector;
-  String? _selectedCurrent; // AC or DC
+  String? _selectedCurrent;
   bool _onlyCompatible = false;
 
   static const _connectors = ['GB/T', 'CCS2', 'Type 2', 'CHAdeMO'];

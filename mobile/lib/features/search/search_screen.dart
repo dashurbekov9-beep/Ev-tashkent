@@ -30,59 +30,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     final vehicles = ref.watch(vehiclesProvider);
     final activeVehicleId = ref.watch(activeVehicleIdProvider);
+    final stationsAsync = ref.watch(stationsProvider);
     VehicleProfile? activeVehicle;
     for (final v in vehicles) {
       if (v.id == activeVehicleId) activeVehicle = v;
     }
 
-    final filtered = previewStations.where((station) {
-      if (_query.isNotEmpty) {
-        final q = _query.toLowerCase();
-        final matchName = station.name.toLowerCase().contains(q);
-        final matchAddr = station.address.toLowerCase().contains(q);
-        final matchOp = station.operatorName.toLowerCase().contains(q);
-        if (!matchName && !matchAddr && !matchOp) return false;
-      }
-      if (_selectedConnector != null) {
-        final hasConn = station.connectors.any((c) => c.type == _selectedConnector);
-        if (!hasConn) return false;
-      }
-      if (_selectedCurrent != null) {
-        final hasCurr =
-            station.connectors.any((c) => c.currentType == _selectedCurrent);
-        if (!hasCurr) return false;
-      }
-      if (_onlyCompatible && activeVehicle != null) {
-        if (activeVehicle.connectorType == 'Unknown') return false;
-        final matchesEv = station.connectors
-            .any((c) => c.type == activeVehicle!.connectorType);
-        if (!matchesEv) return false;
-      }
-      return true;
-    }).toList();
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Search & Filters'),
-        actions: [
-          if (_selectedConnector != null ||
-              _selectedCurrent != null ||
-              _onlyCompatible ||
-              _query.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                _queryController.clear();
-                setState(() {
-                  _query = '';
-                  _selectedConnector = null;
-                  _selectedCurrent = null;
-                  _onlyCompatible = false;
-                });
-              },
-              child: const Text('Clear'),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Search & Filters')),
       body: Column(
         children: [
           Padding(
@@ -93,9 +48,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               decoration: InputDecoration(
                 hintText: 'Station name, address, or operator',
                 prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
           ),
@@ -119,8 +72,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: ChoiceChip(
                         label: Text(curr),
                         selected: _selectedCurrent == curr,
-                        onSelected: (sel) =>
-                            setState(() => _selectedCurrent = sel ? curr : null),
+                        onSelected: (sel) => setState(() => _selectedCurrent = sel ? curr : null),
                       ),
                     )),
                 ..._connectors.map((conn) => Padding(
@@ -128,8 +80,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: ChoiceChip(
                         label: Text(conn),
                         selected: _selectedConnector == conn,
-                        onSelected: (sel) =>
-                            setState(() => _selectedConnector = sel ? conn : null),
+                        onSelected: (sel) => setState(() => _selectedConnector = sel ? conn : null),
                       ),
                     )),
               ],
@@ -137,32 +88,57 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: filtered.isEmpty
-                ? const Center(
-                    child: Text('No stations match your selected filters.'),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final station = filtered[index];
-                      return Card(
-                        child: ListTile(
-                          title: Text(
-                            station.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(
-                            '${station.address}\n${station.connectors.map((c) => '${c.type} (${c.currentType})').join(', ')}',
-                          ),
-                          isThreeLine: true,
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/station/${station.id}'),
-                        ),
-                      );
-                    },
-                  ),
+            child: stationsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Error: $e')),
+              data: (allStations) {
+                final filtered = allStations.where((station) {
+                  if (_query.isNotEmpty) {
+                    final q = _query.toLowerCase();
+                    if (!station.name.toLowerCase().contains(q) &&
+                        !station.address.toLowerCase().contains(q) &&
+                        !station.operatorName.toLowerCase().contains(q)) {
+                      return false;
+                    }
+                  }
+                  if (_selectedConnector != null &&
+                      !station.connectors.any((c) => c.type == _selectedConnector)) {
+                    return false;
+                  }
+                  if (_selectedCurrent != null &&
+                      !station.connectors.any((c) => c.currentType == _selectedCurrent)) {
+                    return false;
+                  }
+                  if (_onlyCompatible && activeVehicle != null) {
+                    if (activeVehicle.connectorType == 'Unknown') return false;
+                    if (!station.connectors.any((c) => c.type == activeVehicle!.connectorType)) {
+                      return false;
+                    }
+                  }
+                  return true;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text('No stations found.'));
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final station = filtered[index];
+                    return Card(
+                      child: ListTile(
+                        title: Text(station.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text(station.address),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/station/${station.id}'),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),

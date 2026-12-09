@@ -1,5 +1,6 @@
 ﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.community import router as community_router
 from app.api.v1.stations import router as stations_router
@@ -23,6 +24,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(stations_router)
 app.include_router(community_router)
+app.include_router(admin_router)
 
 
 @app.get("/health", tags=["System"])

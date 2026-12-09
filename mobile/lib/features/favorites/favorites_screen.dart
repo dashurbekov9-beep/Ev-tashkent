@@ -9,13 +9,17 @@ class FavoritesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favoriteIds = ref.watch(favoritesProvider);
-    final savedStations =
-        previewStations.where((s) => favoriteIds.contains(s.id)).toList();
+    final stationsAsync = ref.watch(stationsProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Favorites')),
-      body: savedStations.isEmpty
-          ? const Center(
+      body: stationsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('Error: $e')),
+        data: (allStations) {
+          final saved = allStations.where((s) => favoriteIds.contains(s.id)).toList();
+          if (saved.isEmpty) {
+            return const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Column(
@@ -23,39 +27,33 @@ class FavoritesScreen extends ConsumerWidget {
                   children: [
                     Icon(Icons.bookmark_border, size: 48),
                     SizedBox(height: 12),
-                    Text(
-                      'No favorite stations yet',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Tap the bookmark icon on any station to save it locally on your device.',
-                      textAlign: TextAlign.center,
-                    ),
+                    Text('No favorite stations yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: savedStations.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final station = savedStations[index];
-                return Card(
-                  child: ListTile(
-                    title: Text(station.name),
-                    subtitle: Text(station.address),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.bookmark),
-                      onPressed: () =>
-                          ref.read(favoritesProvider.notifier).toggle(station.id),
-                    ),
-                    onTap: () => context.push('/station/${station.id}'),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: saved.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final station = saved[index];
+              return Card(
+                child: ListTile(
+                  title: Text(station.name),
+                  subtitle: Text(station.address),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.bookmark),
+                    onPressed: () => ref.read(favoritesProvider.notifier).toggle(station.id),
                   ),
-                );
-              },
-            ),
+                  onTap: () => context.push('/station/${station.id}'),
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

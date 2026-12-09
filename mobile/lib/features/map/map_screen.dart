@@ -18,6 +18,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final favorites = ref.watch(favoritesProvider);
+    final stationsAsync = ref.watch(stationsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -26,6 +27,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.0),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => ref.invalidate(stationsProvider),
+          ),
           IconButton(
             tooltip: _showList ? 'Show Map' : 'Show List',
             icon: Icon(_showList ? Icons.map_outlined : Icons.list_alt_outlined),
@@ -61,91 +67,97 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             ),
           ),
           Expanded(
-            child: _showList
-                ? ListView.separated(
+            child: stationsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, _) => Center(child: Text('Error loading stations: $err')),
+              data: (stations) {
+                if (_showList) {
+                  if (stations.isEmpty) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'No verified stations in database yet.\nAdd verified stations via the Admin Dashboard.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    );
+                  }
+                  return ListView.separated(
                     padding: const EdgeInsets.all(16),
-                    itemCount: previewStations.length,
+                    itemCount: stations.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
-                      final station = previewStations[index];
-                      return _StationCard(
-                        station: station,
-                        isFavorite: favorites.contains(station.id),
-                        onFavoriteTap: () =>
-                            ref.read(favoritesProvider.notifier).toggle(station.id),
-                        onTap: () => context.push('/station/${station.id}'),
+                      final station = stations[index];
+                      return Card(
+                        child: ListTile(
+                          title: Text(station.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(station.address),
+                          trailing: IconButton(
+                            icon: Icon(
+                              favorites.contains(station.id)
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_border,
+                            ),
+                            onPressed: () =>
+                                ref.read(favoritesProvider.notifier).toggle(station.id),
+                          ),
+                          onTap: () => context.push('/station/${station.id}'),
+                        ),
                       );
                     },
-                  )
-                : Stack(
-                    children: [
-                      Container(
-                        width: double.infinity,
-                        color: colors.surfaceContainerHighest,
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.map_outlined,
-                                  size: 56,
-                                  color: colors.onSurface.withValues(alpha: 0.45),
-                                ),
-                                const SizedBox(height: 12),
-                                const Text(
-                                  'Yandex Maps Canvas (Tashkent)',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Native Yandex Maps SDK connects in Stage 5.\nTap a preview card below to inspect Station Details.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: colors.onSurface.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ],
-                            ),
+                  );
+                }
+
+                return Stack(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      color: colors.surfaceContainerHighest,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.map_outlined, size: 56, color: colors.onSurface.withValues(alpha: 0.45)),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Yandex Maps (Tashkent)',
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                stations.isEmpty
+                                    ? 'Connected to backend. No verified stations added yet.'
+                                    : '${stations.length} verified station(s) loaded from backend.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 13, color: colors.onSurface.withValues(alpha: 0.65)),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      Positioned(
-                        top: 12,
-                        left: 16,
-                        right: 16,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: const [
-                            _StatusChip(label: 'Available', color: AppColors.statusAvailable),
-                            _StatusChip(label: 'Busy', color: AppColors.statusBusy),
-                            _StatusChip(label: 'Offline', color: AppColors.statusOffline),
-                            _StatusChip(label: 'Unknown', color: AppColors.statusUnknown),
-                          ],
-                        ),
+                    ),
+                    Positioned(
+                      top: 12,
+                      left: 16,
+                      right: 16,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: const [
+                          _StatusChip(label: 'Available', color: AppColors.statusAvailable),
+                          _StatusChip(label: 'Busy', color: AppColors.statusBusy),
+                          _StatusChip(label: 'Offline', color: AppColors.statusOffline),
+                          _StatusChip(label: 'Unknown', color: AppColors.statusUnknown),
+                        ],
                       ),
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 16,
-                        child: _StationCard(
-                          station: previewStations.first,
-                          isFavorite: favorites.contains(previewStations.first.id),
-                          onFavoriteTap: () => ref
-                              .read(favoritesProvider.notifier)
-                              .toggle(previewStations.first.id),
-                          onTap: () =>
-                              context.push('/station/${previewStations.first.id}'),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -172,86 +184,10 @@ class _StatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 6),
           Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
         ],
-      ),
-    );
-  }
-}
-
-class _StationCard extends StatelessWidget {
-  final Station station;
-  final bool isFavorite;
-  final VoidCallback onFavoriteTap;
-  final VoidCallback onTap;
-
-  const _StationCard({
-    required this.station,
-    required this.isFavorite,
-    required this.onFavoriteTap,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      station.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      isFavorite ? Icons.bookmark : Icons.bookmark_border,
-                    ),
-                    onPressed: onFavoriteTap,
-                  ),
-                ],
-              ),
-              Text(
-                station.address,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: colors.onSurface.withValues(alpha: 0.65),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: station.connectors.map((c) {
-                  final kw = c.powerKw != null ? '${c.powerKw!.toInt()} kW' : 'Unknown kW';
-                  return Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('${c.type} · ${c.currentType} · $kw'),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -1,138 +1,316 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_theme.dart';
 
-class OnboardingScreen extends StatefulWidget {
+class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key});
 
-  @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
-}
-
-class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _controller = PageController();
-  int _page = 0;
-
-  final _items = const [
-    (
-      icon: Icons.map_outlined,
-      title: 'Find EV Stations in Tashkent',
-      subtitle:
-          'Explore verified charging stations across the city with connector types, power ratings, and working hours.',
-    ),
-    (
-      icon: Icons.payments_outlined,
-      title: 'Transparent Prices & Payments',
-      subtitle:
-          'Check UZS per kWh tariffs and supported station payment methods before you arrive. Always 100% free.',
-    ),
-    (
-      icon: Icons.directions_car_outlined,
-      title: 'Start Instantly as Guest',
-      subtitle:
-          'Browse stations, filter by your EV model, and save favorites locally without creating an account.',
-    ),
-  ];
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  String _tr(AppLanguage lang, String uz, String ru, String en) {
+    return switch (lang) {
+      AppLanguage.uz => uz,
+      AppLanguage.ru => ru,
+      AppLanguage.en => en,
+    };
   }
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isLast = _page == _items.length - 1;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(appLanguageProvider);
+    final currentMode = ref.watch(themeModeProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    const accentGreen = Color(0xFF10B981);
+    final bgColor = isDark ? const Color(0xFF0B0B0C) : const Color(0xFFF8F9FA);
+    final cardColor = isDark ? const Color(0xFF161618) : Colors.white;
+    final cardBorder = isDark ? const Color(0xFF262629) : const Color(0xFFE5E7EB);
+    final primaryBtnBg = isDark ? Colors.white : const Color(0xFF111111);
+    final primaryBtnFg = isDark ? const Color(0xFF111111) : Colors.white;
+    final textPrimary = isDark ? Colors.white : const Color(0xFF111111);
+    final textSecondary = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
 
     return Scaffold(
+      backgroundColor: bgColor,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Align(
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => context.go('/map'),
-                  child: const Text('Skip'),
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: cardBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ThemeChip(
+                        label: _tr(lang, 'Oq', 'Светлая', 'Light'),
+                        selected: currentMode == ThemeMode.light,
+                        isDark: isDark,
+                        onTap: () => ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.light),
+                      ),
+                      _ThemeChip(
+                        label: _tr(lang, 'Qora', 'Тёмная', 'Dark'),
+                        selected: currentMode == ThemeMode.dark,
+                        isDark: isDark,
+                        onTap: () => ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark),
+                      ),
+                      _ThemeChip(
+                        label: _tr(lang, 'Sistema', 'Система', 'System'),
+                        selected: currentMode == ThemeMode.system,
+                        isDark: isDark,
+                        onTap: () => ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.system),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Expanded(
-                child: PageView.builder(
-                  controller: _controller,
-                  itemCount: _items.length,
-                  onPageChanged: (i) => setState(() => _page = i),
-                  itemBuilder: (context, index) {
-                    final item = _items[index];
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(28),
-                          ),
-                          child: Icon(item.icon, size: 44),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'EV TASHKENT',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                    color: textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.electric_car_rounded,
+                  color: accentGreen,
+                  size: 30,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _tr(
+                lang,
+                'Toshkent elektr quvvatlash xaritasi',
+                'Карта электрозаправок Ташкента',
+                'Tashkent EV charging map',
+              ),
+              style: TextStyle(
+                fontSize: 15,
+                color: textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 240,
+                      height: 240,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: accentGreen.withValues(alpha: 0.14),
+                          width: 1.5,
                         ),
-                        const SizedBox(height: 32),
-                        Text(
-                          item.title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      ),
+                    ),
+                    Container(
+                      width: 190,
+                      height: 190,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: accentGreen.withValues(alpha: 0.25),
+                          width: 1.5,
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          item.subtitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.5,
-                            color: colors.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    Container(
+                      width: 140,
+                      height: 140,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: accentGreen.withValues(alpha: isDark ? 0.10 : 0.08),
+                        border: Border.all(
+                          color: accentGreen,
+                          width: 3,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accentGreen.withValues(alpha: 0.28),
+                            blurRadius: 28,
+                            spreadRadius: 2,
                           ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.ev_station_rounded,
+                        size: 56,
+                        color: accentGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 14),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: cardBorder),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
                         ),
                       ],
-                    );
-                  },
-                ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_items.length, (i) {
-                  final active = i == _page;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: active ? 24 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? colors.primary
-                          : colors.onSurface.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryBtnBg,
+                        foregroundColor: primaryBtnFg,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () => context.push('/sign-in'),
+                      child: Text(
+                        _tr(
+                          lang,
+                          'Kirish / Ro\'yxatdan o\'tish',
+                          'Войти / Регистрация',
+                          'Sign In / Register',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  );
-                }),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: textPrimary,
+                        side: BorderSide(color: cardBorder),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () => context.push('/sign-in'),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'G',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF4285F4),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            _tr(
+                              lang,
+                              'Google bilan kirish',
+                              'Войти через Google',
+                              'Continue with Google',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => context.go('/map'),
+                    child: Text(
+                      _tr(
+                        lang,
+                        'Mehmon sifatida davom etish',
+                        'Продолжить как гость',
+                        'Continue as Guest',
+                      ),
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 28),
-              FilledButton(
-                onPressed: () {
-                  if (isLast) {
-                    context.go('/map');
-                  } else {
-                    _controller.nextPage(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOut,
-                    );
-                  }
-                },
-                child: Text(isLast ? 'Explore Map as Guest' : 'Continue'),
-              ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _ThemeChip({
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final activeBg = isDark ? Colors.white : const Color(0xFF111111);
+    final activeFg = isDark ? const Color(0xFF111111) : Colors.white;
+    final inactiveFg = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? activeBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: selected ? activeFg : inactiveFg,
           ),
         ),
       ),

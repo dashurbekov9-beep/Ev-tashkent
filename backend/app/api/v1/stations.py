@@ -1,6 +1,7 @@
 ﻿import math
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from app.core.app_settings import get_app_settings
 from app.core.database import get_db
 from app.models import (
     Connector,
@@ -104,6 +105,11 @@ def _serialize_station(db: Session, station: Station) -> dict:
             for spm, pm in payments
         ],
     }
+
+
+@router.get("/config")
+def get_public_config():
+    return get_app_settings()
 
 
 @router.get("")

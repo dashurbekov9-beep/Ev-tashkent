@@ -107,6 +107,26 @@ class Station {
   }
 }
 
+final showExtraDetailsProvider = FutureProvider<bool>((ref) async {
+  try {
+    final data = await apiClient.getJson('/stations/config');
+    return data['show_extra_station_details'] == true;
+  } catch (_) {
+    return false;
+  }
+});
+
+class RouteTargetNotifier extends Notifier<Station?> {
+  @override
+  Station? build() => null;
+
+  void setTarget(Station? station) => state = station;
+}
+
+final routeTargetProvider = NotifierProvider<RouteTargetNotifier, Station?>(
+  RouteTargetNotifier.new,
+);
+
 final stationsProvider = FutureProvider<List<Station>>((ref) async {
   try {
     final data = await apiClient.getJson('/stations');

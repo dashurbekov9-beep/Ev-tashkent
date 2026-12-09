@@ -5,6 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.core.app_settings import get_app_settings, update_app_settings
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import verify_password
@@ -13,8 +14,10 @@ from app.models import (
     AdminUser,
     AnalyticsActivity,
     AuditLog,
+    Connector,
     Report,
     Station,
+    StationConnector,
     User,
 )
 
@@ -35,6 +38,13 @@ class AdminStationCreateIn(BaseModel):
     source: str = Field(max_length=120)
     verification_status: str = Field(default="verified", pattern="^(verified|not_verified)$")
     description: str | None = None
+    connector_code: str | None = None
+    current_type: str | None = None
+    power_kw: float | None = None
+
+
+class AdminSettingsIn(BaseModel):
+    show_extra_station_details: bool
 
 
 class ReportStatusIn(BaseModel):
@@ -104,6 +114,26 @@ def admin_login(body: AdminLoginIn, db: Session = Depends(get_db)):
     return {"access_token": token, "token_type": "bearer", "role": role.name}
 
 
+@router.get("/settings")
+def read_settings(admin_ctx: tuple[AdminUser, str] = Depends(get_current_admin)):
+    return get_app_settings()
+
+
+@router.put("/settings")
+def write_settings(
+    body: AdminSettingsIn,
+    admin_ctx: tuple[AdminUser, str] = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    admin, role = admin_ctx
+    if role not in ("super_admin", "admin"):
+        raise HTTPException(status_code=403, detail="Insufficient role permissions")
+    updated = update_app_settings(body.show_extra_station_details)
+    _log_action(db, admin.id, "update_settings", "app_settings", "global", str(updated))
+    db.commit()
+    return updated
+
+
 @router.get("/analytics")
 def get_analytics(
     admin_ctx: tuple[AdminUser, str] = Depends(get_current_admin),
@@ -162,6 +192,30 @@ def create_station(
     )
     db.add(station)
     db.flush()
+
+    if body.connector_code:
+        conn = (
+            db.query(Connector)
+            .filter(Connector.code.ilike(body.connector_code.strip()))
+            .first()
+        )
+        if not conn:
+            conn = Connector(
+                code=body.connector_code.strip().lower().replace(" ", "_"),
+                display_name=body.connector_code.strip(),
+            )
+            db.add(conn)
+            db.flush()
+        db.add(
+            StationConnector(
+                station_id=station.id,
+                connector_id=conn.id,
+                current_type=(body.current_type or "DC").upper(),
+                power_kw=body.power_kw,
+                quantity=1,
+            )
+        )
+
     _log_action(db, admin.id, "create_station", "station", str(station.id), station.name)
     db.commit()
     db.refresh(station)

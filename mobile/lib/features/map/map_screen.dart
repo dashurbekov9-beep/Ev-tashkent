@@ -1,6 +1,9 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:yandex_mapkit/yandex_mapkit.dart';
 import '../../core/models/station.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -13,6 +16,74 @@ class MapScreen extends ConsumerStatefulWidget {
 
 class _MapScreenState extends ConsumerState<MapScreen> {
   bool _showList = false;
+  bool _locating = false;
+  YandexMapController? _mapController;
+
+  Future<void> _enableUserLayerIfPermitted() async {
+    final permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse) {
+      await _mapController?.toggleUserLayer(visible: true);
+    }
+  }
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('GPS (Location) xizmati yoqilmagan.')),
+          );
+        }
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Joylashuvga ruxsat berilmadi.')),
+          );
+        }
+        return;
+      }
+
+      await _mapController?.toggleUserLayer(visible: true);
+      final pos = await Geolocator.getCurrentPosition();
+
+      await _mapController?.moveCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: Point(latitude: pos.latitude, longitude: pos.longitude),
+            zoom: 15,
+          ),
+        ),
+        animation: const MapAnimation(
+          type: MapAnimationType.smooth,
+          duration: 0.7,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Joylashuvni aniqlab bo\'lmadi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _locating = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,34 +182,43 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
                 return Stack(
                   children: [
-                    Container(
-                      width: double.infinity,
-                      color: colors.surfaceContainerHighest,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.map_outlined, size: 56, color: colors.onSurface.withValues(alpha: 0.45)),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Yandex Maps (Tashkent)',
-                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                stations.isEmpty
-                                    ? 'Connected to backend. No verified stations added yet.'
-                                    : '${stations.length} verified station(s) loaded from backend.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 13, color: colors.onSurface.withValues(alpha: 0.65)),
-                              ),
-                            ],
-                          ),
+                    if (kIsWeb)
+                      Center(
+                        child: Text(
+                          'Yandex MapKit runs natively on Android & iOS.\nLoaded stations: ${stations.length}',
+                          textAlign: TextAlign.center,
                         ),
+                      )
+                    else
+                      YandexMap(
+                        nightModeEnabled: Theme.of(context).brightness == Brightness.dark,
+                        onMapCreated: (controller) async {
+                          _mapController = controller;
+                          await controller.moveCamera(
+                            CameraUpdate.newCameraPosition(
+                              const CameraPosition(
+                                target: Point(latitude: 41.311081, longitude: 69.240562),
+                                zoom: 12,
+                              ),
+                            ),
+                          );
+                          await _enableUserLayerIfPermitted();
+                        },
+                        mapObjects: stations
+                            .where((s) => s.latitude != null && s.longitude != null)
+                            .map(
+                              (s) => PlacemarkMapObject(
+                                mapId: MapObjectId('station_${s.id}'),
+                                point: Point(latitude: s.latitude!, longitude: s.longitude!),
+                                onTap: (_, _) => context.push('/station/${s.id}'),
+                                text: PlacemarkText(
+                                  text: s.name,
+                                  style: const PlacemarkTextStyle(size: 10),
+                                ),
+                              ),
+                            )
+                            .toList(),
                       ),
-                    ),
                     Positioned(
                       top: 12,
                       left: 16,
@@ -154,6 +234,24 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         ],
                       ),
                     ),
+                    if (!kIsWeb)
+                      Positioned(
+                        right: 16,
+                        bottom: 20,
+                        child: FloatingActionButton(
+                          backgroundColor: colors.surface,
+                          foregroundColor: colors.onSurface,
+                          elevation: 3,
+                          onPressed: _locating ? null : _goToMyLocation,
+                          child: _locating
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.my_location),
+                        ),
+                      ),
                   ],
                 );
               },

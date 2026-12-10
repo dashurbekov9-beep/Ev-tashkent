@@ -9,7 +9,6 @@ import 'package:http/http.dart' as http;
 import 'package:yandex_mapkit/yandex_mapkit.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/station.dart';
-import '../../core/theme/app_theme.dart';
 
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
@@ -22,6 +21,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   bool _showList = false;
   bool _locating = false;
   bool _routing = false;
+  String _selectedFilter = 'all';
   YandexMapController? _mapController;
   BitmapDescriptor? _stationIcon;
 
@@ -29,6 +29,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Station? _activeRouteStation;
   double? _routeDistanceKm;
   int? _routeDurationMin;
+  bool _routeFromCenter = false;
 
   @override
   void initState() {
@@ -41,6 +42,30 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       AppLanguage.uz => uz,
       AppLanguage.ru => ru,
       AppLanguage.en => en,
+    };
+  }
+
+  List<Station> _applyFilter(List<Station> stations) {
+    return switch (_selectedFilter) {
+      'dc' => stations
+          .where((s) => s.connectors.any((c) => c.currentType.toUpperCase() == 'DC'))
+          .toList(),
+      'ac' => stations
+          .where((s) => s.connectors.any((c) => c.currentType.toUpperCase() == 'AC'))
+          .toList(),
+      'gbt' => stations
+          .where((s) => s.connectors.any((c) => c.type.toUpperCase().contains('GB/T')))
+          .toList(),
+      'ccs2' => stations
+          .where((s) => s.connectors.any((c) => c.type.toUpperCase().contains('CCS2')))
+          .toList(),
+      'type2' => stations
+          .where((s) => s.connectors.any((c) => c.type.toUpperCase().contains('TYPE 2')))
+          .toList(),
+      'chademo' => stations
+          .where((s) => s.connectors.any((c) => c.type.toUpperCase().contains('CHADEMO')))
+          .toList(),
+      _ => stations,
     };
   }
 
@@ -142,6 +167,35 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     try {
       final pos = await _ensurePosition(lang);
       if (pos == null) return;
+      final distMeters = Geolocator.distanceBetween(
+        pos.latitude,
+        pos.longitude,
+        41.311081,
+        69.240562,
+      );
+      if (distMeters > 300000 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_tr(
+              lang,
+              'Emulyator GPS Toshkentdan uzoqda — xarita Toshkentga olindi.',
+              'GPS эмулятора далеко — карта центрирована на Ташкенте.',
+              'Emulator GPS is far away — centered on Tashkent.',
+            )),
+          ),
+        );
+        await _mapController?.moveCamera(
+          CameraUpdate.newCameraPosition(
+            const CameraPosition(
+              target: Point(latitude: 41.311081, longitude: 69.240562),
+              zoom: 12.5,
+            ),
+          ),
+          animation: const MapAnimation(type: MapAnimationType.smooth, duration: 0.7),
+        );
+        return;
+      }
+
       await _mapController?.moveCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
@@ -149,10 +203,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             zoom: 15,
           ),
         ),
-        animation: const MapAnimation(
-          type: MapAnimationType.smooth,
-          duration: 0.7,
-        ),
+        animation: const MapAnimation(type: MapAnimationType.smooth, duration: 0.7),
       );
     } catch (e) {
       if (mounted) {
@@ -165,6 +216,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
   }
 
+  Future<void> _zoom(bool zoomIn) async {
+    if (_mapController == null) return;
+    final current = await _mapController!.getCameraPosition();
+    await _mapController!.moveCamera(
+      CameraUpdate.zoomTo(zoomIn ? current.zoom + 1 : current.zoom - 1),
+      animation: const MapAnimation(type: MapAnimationType.smooth, duration: 0.25),
+    );
+  }
+
   Future<void> _buildInAppRoute(Station station, AppLanguage lang) async {
     if (station.latitude == null || station.longitude == null) return;
     if (_routing) return;
@@ -175,12 +235,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
     try {
       final pos = await _ensurePosition(lang);
-      if (pos == null) return;
-
-      final startLat = pos.latitude;
-      final startLng = pos.longitude;
+      double startLat = pos?.latitude ?? 41.311081;
+      double startLng = pos?.longitude ?? 69.240562;
       final endLat = station.latitude!;
       final endLng = station.longitude!;
+
+      final distMeters = Geolocator.distanceBetween(startLat, startLng, endLat, endLng);
+      bool fromCenter = false;
+      if (distMeters > 300000) {
+        startLat = 41.311081;
+        startLng = 69.240562;
+        fromCenter = true;
+      }
 
       List<Point> points = [
         Point(latitude: startLat, longitude: startLng),
@@ -218,6 +284,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         _activeRouteStation = station;
         _routeDistanceKm = distKm;
         _routeDurationMin = durMin;
+        _routeFromCenter = fromCenter;
       });
 
       double minLat = points.first.latitude;
@@ -235,8 +302,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         CameraUpdate.newGeometry(
           Geometry.fromBoundingBox(
             BoundingBox(
-              southWest: Point(latitude: minLat - 0.005, longitude: minLng - 0.005),
-              northEast: Point(latitude: maxLat + 0.005, longitude: maxLng + 0.005),
+              southWest: Point(latitude: minLat - 0.006, longitude: minLng - 0.006),
+              northEast: Point(latitude: maxLat + 0.006, longitude: maxLng + 0.006),
             ),
           ),
         ),
@@ -253,6 +320,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       _activeRouteStation = null;
       _routeDistanceKm = null;
       _routeDurationMin = null;
+      _routeFromCenter = false;
     });
   }
 
@@ -395,7 +463,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
     final List<MapObject> mapObjects = [
       ...stationsAsync.maybeWhen(
-        data: (stations) => stations
+        data: (stations) => _applyFilter(stations)
             .where((s) => s.latitude != null && s.longitude != null)
             .map(
               (s) => PlacemarkMapObject(
@@ -427,6 +495,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         ),
     ];
 
+    final filters = [
+      ('all', _tr(lang, 'Barchasi', 'Все', 'All')),
+      ('dc', 'DC'),
+      ('ac', 'AC'),
+      ('gbt', 'GB/T'),
+      ('ccs2', 'CCS2'),
+      ('type2', 'Type 2'),
+      ('chademo', 'CHAdeMO'),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -454,7 +532,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: InkWell(
               onTap: () => context.go('/search'),
               borderRadius: BorderRadius.circular(14),
@@ -491,17 +569,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => Center(child: Text('Xatolik: $err')),
               data: (stations) {
+                final filtered = _applyFilter(stations);
                 if (_showList) {
-                  if (stations.isEmpty) {
+                  if (filtered.isEmpty) {
                     return Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           _tr(
                             lang,
-                            'Hozircha tasdiqlangan stansiyalar qo\'shilmagan.',
-                            'Подтверждённых станций пока нет.',
-                            'No verified stations in database yet.',
+                            'Bu filtr bo\'yicha stansiyalar topilmadi.',
+                            'По этому фильтру станции не найдены.',
+                            'No stations found for this filter.',
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -510,10 +589,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   }
                   return ListView.separated(
                     padding: const EdgeInsets.all(16),
-                    itemCount: stations.length,
+                    itemCount: filtered.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
-                      final station = stations[index];
+                      final station = filtered[index];
                       return Card(
                         child: ListTile(
                           title: Text(station.name, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -551,7 +630,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     if (kIsWeb)
                       Center(
                         child: Text(
-                          'Yandex MapKit Android va iOS ilovada ishlaydi.\nYuklangan stansiyalar: ${stations.length}',
+                          'Yandex MapKit Android va iOS ilovada ishlaydi.\nYuklangan stansiyalar: ${filtered.length}',
                           textAlign: TextAlign.center,
                         ),
                       )
@@ -574,72 +653,96 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       ),
                     Positioned(
                       top: 12,
-                      left: 16,
-                      right: 16,
+                      left: 0,
+                      right: 0,
                       child: _activeRouteStation != null
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: colors.surface,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: colors.outline),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.12),
-                                    blurRadius: 10,
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.directions, color: Color(0xFF10B981)),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          _activeRouteStation!.name,
-                                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        Text(
-                                          _routeDistanceKm != null && _routeDurationMin != null
-                                              ? '${_routeDistanceKm!.toStringAsFixed(1)} km • ~$_routeDurationMin ${_tr(lang, 'daq', 'мин', 'min')}'
-                                              : _tr(lang, 'Marshrut faol', 'Маршрут активен', 'Route active'),
-                                          style: TextStyle(fontSize: 12, color: colors.onSurface.withValues(alpha: 0.7)),
-                                        ),
-                                      ],
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: colors.outline),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.12),
+                                      blurRadius: 10,
                                     ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.close, size: 20),
-                                    onPressed: _clearRoute,
-                                  ),
-                                ],
+                                  ],
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.directions, color: Color(0xFF10B981)),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _activeRouteStation!.name,
+                                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Text(
+                                            _routeDistanceKm != null && _routeDurationMin != null
+                                                ? '${_routeFromCenter ? 'Toshkent markazidan • ' : ''}${_routeDistanceKm!.toStringAsFixed(1)} km • ~$_routeDurationMin ${_tr(lang, 'daq', 'мин', 'min')}'
+                                                : _tr(lang, 'Marshrut faol', 'Маршрут активен', 'Route active'),
+                                            style: TextStyle(fontSize: 12, color: colors.onSurface.withValues(alpha: 0.7)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.close, size: 20),
+                                      onPressed: _clearRoute,
+                                    ),
+                                  ],
+                                ),
                               ),
                             )
-                          : Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _StatusChip(
-                                  label: _tr(lang, 'Bo\'sh', 'Свободно', 'Available'),
-                                  color: AppColors.statusAvailable,
-                                ),
-                                _StatusChip(
-                                  label: _tr(lang, 'Band', 'Занято', 'Busy'),
-                                  color: AppColors.statusBusy,
-                                ),
-                                _StatusChip(
-                                  label: _tr(lang, 'O\'chiq', 'Офлайн', 'Offline'),
-                                  color: AppColors.statusOffline,
-                                ),
-                                _StatusChip(
-                                  label: _tr(lang, 'Noma\'lum', 'Неизвестно', 'Unknown'),
-                                  color: AppColors.statusUnknown,
-                                ),
-                              ],
+                          : SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Row(
+                                children: filters.map((f) {
+                                  final key = f.$1;
+                                  final label = f.$2;
+                                  final selected = _selectedFilter == key;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: GestureDetector(
+                                      onTap: () => setState(() {
+                                        _selectedFilter = (selected && key != 'all') ? 'all' : key;
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: selected ? colors.primary : colors.surface,
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: selected ? colors.primary : colors.outline,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.06),
+                                              blurRadius: 4,
+                                            ),
+                                          ],
+                                        ),
+                                        child: Text(
+                                          label,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: selected ? colors.onPrimary : colors.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                     ),
                     if (_routing)
@@ -648,18 +751,42 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       Positioned(
                         right: 16,
                         bottom: 20,
-                        child: FloatingActionButton(
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.onSurface,
-                          elevation: 3,
-                          onPressed: _locating ? null : () => _goToMyLocation(lang),
-                          child: _locating
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.my_location),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FloatingActionButton.small(
+                              heroTag: 'zoom_in',
+                              backgroundColor: colors.surface,
+                              foregroundColor: colors.onSurface,
+                              elevation: 3,
+                              onPressed: () => _zoom(true),
+                              child: const Icon(Icons.add),
+                            ),
+                            const SizedBox(height: 8),
+                            FloatingActionButton.small(
+                              heroTag: 'zoom_out',
+                              backgroundColor: colors.surface,
+                              foregroundColor: colors.onSurface,
+                              elevation: 3,
+                              onPressed: () => _zoom(false),
+                              child: const Icon(Icons.remove),
+                            ),
+                            const SizedBox(height: 12),
+                            FloatingActionButton(
+                              heroTag: 'my_location',
+                              backgroundColor: colors.surface,
+                              foregroundColor: colors.onSurface,
+                              elevation: 3,
+                              onPressed: _locating ? null : () => _goToMyLocation(lang),
+                              child: _locating
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.my_location),
+                            ),
+                          ],
                         ),
                       ),
                   ],
@@ -667,34 +794,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               },
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _StatusChip({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
         ],
       ),
     );

@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import '../../core/widgets/google_logo.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_provider.dart';
@@ -167,19 +168,36 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           SizedBox(
             height: 48,
             child: OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(_tr(
-                      lang,
-                      'Google bilan kirish chiqarish bosqichida (Google Client ID bilan) yoqiladi.',
-                      'Вход через Google будет включён на этапе релиза.',
-                      'Google OAuth requires Google Client ID at release.',
-                    )),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.g_mobiledata, size: 28),
+              onPressed: auth.isLoading
+                  ? null
+                  : () async {
+                      setState(() => _error = null);
+                      try {
+                        final ok = await ref.read(authProvider.notifier).loginWithGoogle();
+                        if (ok && mounted) context.go('/map');
+                      } catch (e) {
+                        if (mounted) {
+                          setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+                        }
+                      }
+                    },
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF131314)
+                    : Colors.white,
+                foregroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFFE3E3E3)
+                    : const Color(0xFF1F1F1F),
+                side: BorderSide(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF8E918F)
+                      : const Color(0xFFDADCE0),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const GoogleLogo(size: 20),
               label: Text(_tr(lang, 'Google bilan kirish', 'Войти через Google', 'Continue with Google')),
             ),
           ),

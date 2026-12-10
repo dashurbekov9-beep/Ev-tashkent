@@ -1,4 +1,5 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../network/api_client.dart';
 import '../storage/local_storage.dart';
 
@@ -90,6 +91,35 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+
+  Future<bool> loginWithGoogle() async {
+    state = const AuthState(isLoading: true);
+    try {
+      final account = await GoogleSignIn(scopes: ['email', 'profile']).signIn();
+      if (account == null) {
+        state = const AuthState();
+        return false;
+      }
+      final res = await apiClient.postJson('/auth/google', {
+        'email': account.email,
+        'provider_user_id': account.id,
+        if (account.displayName != null && account.displayName!.isNotEmpty)
+          'full_name': account.displayName,
+      });
+      final token = res['access_token'] as String;
+      await localStorage.saveToken(token);
+      final me = await apiClient.getJson('/users/me', token: token);
+      state = AuthState(
+        token: token,
+        email: me['email'] as String?,
+        fullName: me['full_name'] as String?,
+      );
+      return true;
+    } catch (e) {
+      state = const AuthState();
+      rethrow;
+    }
+  }
   Future<void> logout() async {
     await localStorage.deleteToken();
     state = const AuthState();

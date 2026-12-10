@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import '../../core/auth/auth_provider.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_strings.dart';
@@ -22,6 +23,7 @@ class ProfileScreen extends ConsumerWidget {
     final vehicles = ref.watch(vehiclesProvider);
     final lang = ref.watch(appLanguageProvider);
     final s = AppStrings(lang);
+    final auth = ref.watch(authProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(s.profileTitle)),
@@ -31,22 +33,89 @@ class ProfileScreen extends ConsumerWidget {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.guestMode,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(s.guestDesc),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () => context.push('/sign-in'),
-                    child: Text(s.signInBtn),
-                  ),
-                ],
-              ),
+              child: auth.isAuthenticated
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.verified_user_rounded, color: Color(0xFF10B981)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                (auth.fullName != null && auth.fullName!.isNotEmpty)
+                                    ? auth.fullName!
+                                    : _tr(lang, 'Mening hisobim', 'Мой аккаунт', 'My Account'),
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (auth.email != null && auth.email!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(auth.email!, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
+                        ],
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => ref.read(authProvider.notifier).logout(),
+                              icon: const Icon(Icons.logout, size: 18),
+                              label: Text(_tr(lang, 'Chiqish', 'Выйти', 'Sign Out')),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                final confirm = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(_tr(lang, 'Hisobni o\'chirish', 'Удалить аккаунт', 'Delete Account')),
+                                    content: Text(_tr(
+                                      lang,
+                                      'Hisobingiz va barcha ma\'lumotlaringiz o\'chiriladi. Davom etasizmi?',
+                                      'Ваш аккаунт и данные будут удалены. Продолжить?',
+                                      'Your account and data will be deleted. Continue?',
+                                    )),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.close)),
+                                      FilledButton(
+                                        style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: Text(_tr(lang, 'O\'chirish', 'Удалить', 'Delete')),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirm == true) {
+                                  await ref.read(authProvider.notifier).deleteAccount();
+                                }
+                              },
+                              child: Text(
+                                _tr(lang, 'Hisobni o\'chirish', 'Удалить аккаунт', 'Delete Account'),
+                                style: const TextStyle(color: Colors.red),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.guestMode,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(s.guestDesc),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: () => context.push('/sign-in'),
+                          child: Text(s.signInBtn),
+                        ),
+                      ],
+                    ),
             ),
           ),
           const SizedBox(height: 16),

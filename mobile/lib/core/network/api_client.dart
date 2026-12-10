@@ -5,7 +5,10 @@ import 'package:http/http.dart' as http;
 typedef JsonMap = Map<String, dynamic>;
 
 class ApiClient {
+  static const String _envUrl = String.fromEnvironment('API_URL');
+
   static String get baseUrl {
+    if (_envUrl.isNotEmpty) return _envUrl;
     if (kIsWeb) return 'http://${Uri.base.host}:8000/api/v1';
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000/api/v1';

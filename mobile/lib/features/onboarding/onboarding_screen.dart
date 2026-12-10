@@ -1,3 +1,5 @@
+import '../../core/widgets/google_logo.dart';
+import '../../core/auth/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -113,28 +115,7 @@ class OnboardingScreen extends ConsumerWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Container(
-                      width: 240,
-                      height: 240,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: accentGreen.withValues(alpha: 0.14),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 190,
-                      height: 190,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: accentGreen.withValues(alpha: 0.25),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
+                    const _SlowGreenRipple(color: accentGreen),
                     Container(
                       width: 140,
                       height: 140,
@@ -216,24 +197,37 @@ class OnboardingScreen extends ConsumerWidget {
                     height: 50,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: textPrimary,
-                        side: BorderSide(color: cardBorder),
+                        backgroundColor: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF131314)
+                            : Colors.white,
+                        foregroundColor: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFE3E3E3)
+                            : const Color(0xFF1F1F1F),
+                        side: BorderSide(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF8E918F)
+                              : const Color(0xFFDADCE0),
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      onPressed: () => context.push('/sign-in'),
+                      onPressed: () async {
+                        try {
+                          final ok = await ref.read(authProvider.notifier).loginWithGoogle();
+                          if (ok && context.mounted) context.go('/map');
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                            );
+                          }
+                        }
+                      },
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text(
-                            'G',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF4285F4),
-                            ),
-                          ),
+                          const GoogleLogo(size: 20),
                           const SizedBox(width: 10),
                           Text(
                             _tr(
@@ -314,6 +308,73 @@ class _ThemeChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+class _SlowGreenRipple extends StatefulWidget {
+  final Color color;
+  const _SlowGreenRipple({required this.color});
+
+  @override
+  State<_SlowGreenRipple> createState() => _SlowGreenRippleState();
+}
+
+class _SlowGreenRippleState extends State<_SlowGreenRipple>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 6000),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _ring(double progress) {
+    final size = 140.0 + (130.0 * progress);
+    final opacity = (1.0 - progress) * 0.40;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: widget.color.withValues(alpha: opacity),
+          width: 2,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, _) {
+        final t1 = _ctrl.value;
+        final t2 = (_ctrl.value + 0.5) % 1.0;
+        return SizedBox(
+          width: 280,
+          height: 280,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              _ring(t1),
+              _ring(t2),
+            ],
+          ),
+        );
+      },
     );
   }
 }

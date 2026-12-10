@@ -1,12 +1,13 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class VehicleProfile {
   final String id;
   final String brand;
   final String model;
   final String year;
-  final String connectorType; // GB/T, CCS2, Type 2, CHAdeMO, Unknown
+  final String connectorType;
   final double? maxPowerKw;
+  final String? imagePath;
 
   const VehicleProfile({
     required this.id,
@@ -15,9 +16,10 @@ class VehicleProfile {
     required this.year,
     required this.connectorType,
     this.maxPowerKw,
+    this.imagePath,
   });
 
-  String get displayName => '$brand $model ($year)';
+  String get displayName => year.isEmpty ? '$brand $model' : '$brand $model ($year)';
 }
 
 class VehiclesNotifier extends Notifier<List<VehicleProfile>> {

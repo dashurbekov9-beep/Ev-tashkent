@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import '../../core/network/api_client.dart';
+import '../../core/auth/auth_provider.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_strings.dart';
@@ -134,10 +136,135 @@ class StationDetailsScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () => _showReportSheet(context, ref, station.id, lang),
+                  icon: const Icon(Icons.flag_outlined),
+                  label: Text(_tr(
+                    lang,
+                    'Shikoyat / xato yuborish',
+                    'Сообщить о проблеме',
+                    'Report an Issue',
+                  )),
+                ),
+              ),
             ],
           ),
         );
       },
+    );
+  }
+
+  void _showReportSheet(BuildContext context, WidgetRef ref, String stationId, AppLanguage lang) {
+    final auth = ref.read(authProvider);
+    if (!auth.isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_tr(
+            lang,
+            'Shikoyat yuborish uchun avval tizimga kiring.',
+            'Войдите в аккаунт, чтобы отправить жалобу.',
+            'Please sign in to submit a report.',
+          )),
+          action: SnackBarAction(
+            label: _tr(lang, 'Kirish', 'Войти', 'Sign In'),
+            onPressed: () => context.push('/sign-in'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    String reportType = 'incorrect_info';
+    final descCtrl = TextEditingController();
+    bool submitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _tr(lang, 'Shikoyat yuborish', 'Отправить жалобу', 'Submit Report'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ('incorrect_info', _tr(lang, 'Ma\'lumot noto\'g\'ri', 'Неверные данные', 'Incorrect info')),
+                  ('broken', _tr(lang, 'Ishlamayapti', 'Не работает', 'Broken')),
+                  ('unavailable', _tr(lang, 'Mavjud emas', 'Недоступна', 'Unavailable')),
+                ].map((item) => ChoiceChip(
+                  label: Text(item.$2),
+                  selected: reportType == item.$1,
+                  onSelected: (_) => setModalState(() => reportType = item.$1),
+                )).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descCtrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: _tr(lang, 'Muammo tavsifi (kamida 5 belgi)', 'Описание проблемы (мин. 5 символов)', 'Description (min 5 chars)'),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          final text = descCtrl.text.trim();
+                          if (text.length < 5) return;
+                          setModalState(() => submitting = true);
+                          try {
+                            await apiClient.postJson('/reports', {
+                              'station_id': int.tryParse(stationId) ?? stationId,
+                              'report_type': reportType,
+                              'description': text,
+                            }, token: auth.token);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(_tr(
+                                    lang,
+                                    'Shikoyatingiz yuborildi. Rahmat!',
+                                    'Жалоба отправлена. Спасибо!',
+                                    'Report submitted. Thank you!',
+                                  )),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            setModalState(() => submitting = false);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                              );
+                            }
+                          }
+                        },
+                  child: Text(_tr(lang, 'Yuborish', 'Отправить', 'Submit')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

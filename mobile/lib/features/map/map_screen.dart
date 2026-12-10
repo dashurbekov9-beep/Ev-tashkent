@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -110,7 +110,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   }
 
   Future<void> _enableUserLayerIfPermitted() async {
-    final permission = await Geolocator.checkPermission();
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
     if (permission == LocationPermission.always ||
         permission == LocationPermission.whileInUse) {
       await _mapController?.toggleUserLayer(visible: true);
@@ -129,6 +132,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               'Служба геолокации (GPS) отключена.',
               'Location service (GPS) is disabled.',
             )),
+            action: SnackBarAction(
+              label: _tr(lang, 'Yoqish', 'Включить', 'Enable'),
+              onPressed: () => Geolocator.openLocationSettings(),
+            ),
           ),
         );
       }
@@ -151,6 +158,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               'Доступ к геолокации не предоставлен.',
               'Location permission denied.',
             )),
+            action: permission == LocationPermission.deniedForever
+                ? SnackBarAction(
+                    label: _tr(lang, 'Sozlamalar', 'Настройки', 'Settings'),
+                    onPressed: () => Geolocator.openAppSettings(),
+                  )
+                : null,
           ),
         );
       }
@@ -158,7 +171,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
 
     await _mapController?.toggleUserLayer(visible: true);
-    return await Geolocator.getCurrentPosition();
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      return await Geolocator.getLastKnownPosition();
+    }
   }
 
   Future<void> _goToMyLocation(AppLanguage lang) async {

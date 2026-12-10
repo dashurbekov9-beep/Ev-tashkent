@@ -1,39 +1,56 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/models/vehicle.dart';
 
 class VehiclesScreen extends ConsumerWidget {
   const VehiclesScreen({super.key});
 
+  String _tr(AppLanguage lang, String uz, String ru, String en) {
+    return switch (lang) {
+      AppLanguage.uz => uz,
+      AppLanguage.ru => ru,
+      AppLanguage.en => en,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final vehicles = ref.watch(vehiclesProvider);
     final activeId = ref.watch(activeVehicleIdProvider);
+    final lang = ref.watch(appLanguageProvider);
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Vehicles')),
+      appBar: AppBar(title: Text(_tr(lang, 'Mening avtomobillarim', 'Мои автомобили', 'My Vehicles'))),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddVehicleSheet(context, ref),
+        onPressed: () => _showAddVehicleSheet(context, ref, lang),
         icon: const Icon(Icons.add),
-        label: const Text('Add Vehicle'),
+        label: Text(_tr(lang, 'Avtomobil qo\'shish', 'Добавить авто', 'Add Vehicle')),
       ),
       body: vehicles.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.directions_car_outlined, size: 48),
-                    SizedBox(height: 12),
+                    Icon(Icons.directions_car_outlined, size: 52, color: colors.onSurface.withValues(alpha: 0.4)),
+                    const SizedBox(height: 12),
                     Text(
-                      'No vehicles added yet',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                      _tr(lang, 'Hozircha avtomobil qo\'shilmagan', 'Автомобили ещё не добавлены', 'No vehicles added yet'),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
-                      'Add your EV to filter compatible charging stations locally—no account required.',
+                      _tr(
+                        lang,
+                        'Elektromobilingizni qo\'shing — mos keladigan stansiyalarni tez topasiz.',
+                        'Добавьте свой электромобиль для быстрого фильтра совместимых станций.',
+                        'Add your EV to filter compatible charging stations.',
+                      ),
                       textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.onSurface.withValues(alpha: 0.65)),
                     ),
                   ],
                 ),
@@ -49,13 +66,12 @@ class VehiclesScreen extends ConsumerWidget {
                 return Card(
                   child: ListTile(
                     leading: Icon(
-                      isSelected
-                          ? Icons.check_circle
-                          : Icons.directions_car_outlined,
+                      isSelected ? Icons.check_circle : Icons.directions_car_outlined,
+                      color: isSelected ? const Color(0xFF10B981) : null,
                     ),
-                    title: Text(v.displayName),
+                    title: Text(v.displayName, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      'Connector: ${v.connectorType} · Max: ${v.maxPowerKw != null ? '${v.maxPowerKw!.toInt()} kW' : 'Unknown'}',
+                      '${_tr(lang, 'Ulagich', 'Разъём', 'Connector')}: ${v.connectorType} · ${v.maxPowerKw != null ? '${v.maxPowerKw!.toInt()} kW' : _tr(lang, 'Noma\'lum', 'Неизвестно', 'Unknown')}',
                     ),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
@@ -78,7 +94,7 @@ class VehiclesScreen extends ConsumerWidget {
     );
   }
 
-  void _showAddVehicleSheet(BuildContext context, WidgetRef ref) {
+  void _showAddVehicleSheet(BuildContext context, WidgetRef ref, AppLanguage lang) {
     const brands = [
       'BYD',
       'Tesla',
@@ -89,9 +105,9 @@ class VehiclesScreen extends ConsumerWidget {
       'BMW',
       'Mercedes-Benz',
       'Audi',
-      'Other',
+      'Boshqa',
     ];
-    const connectors = ['GB/T', 'CCS2', 'Type 2', 'CHAdeMO', 'Unknown'];
+    const connectors = ['GB/T', 'CCS2', 'Type 2', 'CHAdeMO', 'Noma\'lum'];
 
     String selectedBrand = brands.first;
     String selectedConnector = connectors.first;
@@ -117,12 +133,12 @@ class VehiclesScreen extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Add Electric Vehicle',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    Text(
+                      _tr(lang, 'Elektromobil qo\'shish', 'Добавить электромобиль', 'Add Electric Vehicle'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
-                    const Text('Brand', style: TextStyle(fontWeight: FontWeight.w600)),
+                    Text(_tr(lang, 'Marka', 'Марка', 'Brand'), style: const TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
@@ -138,9 +154,9 @@ class VehiclesScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     TextField(
                       controller: modelController,
-                      decoration: const InputDecoration(
-                        labelText: 'Model (e.g. Song Plus, Model 3, 001)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: _tr(lang, 'Model (masalan: Song Plus, 001, Model 3)', 'Модель (напр. Song Plus, 001)', 'Model (e.g. Song Plus, Model 3)'),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -150,9 +166,9 @@ class VehiclesScreen extends ConsumerWidget {
                           child: TextField(
                             controller: yearController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Year',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: _tr(lang, 'Yil', 'Год', 'Year'),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                             ),
                           ),
                         ),
@@ -161,18 +177,18 @@ class VehiclesScreen extends ConsumerWidget {
                           child: TextField(
                             controller: powerController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Max kW (optional)',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: _tr(lang, 'Maks. kW (ixtiyoriy)', 'Макс. кВт', 'Max kW (optional)'),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                             ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Connector Type',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    Text(
+                      _tr(lang, 'Ulagich turi', 'Тип разъёма', 'Connector Type'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -188,29 +204,33 @@ class VehiclesScreen extends ConsumerWidget {
                       }).toList(),
                     ),
                     const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: () {
-                        final model = modelController.text.trim();
-                        if (model.isEmpty) return;
-                        final id =
-                            DateTime.now().millisecondsSinceEpoch.toString();
-                        final kw = double.tryParse(powerController.text.trim());
-                        ref.read(vehiclesProvider.notifier).addVehicle(
-                              VehicleProfile(
-                                id: id,
-                                brand: selectedBrand,
-                                model: model,
-                                year: yearController.text.trim().isEmpty
-                                    ? 'Unknown'
-                                    : yearController.text.trim(),
-                                connectorType: selectedConnector,
-                                maxPowerKw: kw,
-                              ),
-                            );
-                        ref.read(activeVehicleIdProvider.notifier).select(id);
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Save Vehicle'),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton(
+                        onPressed: () {
+                          final model = modelController.text.trim();
+                          if (model.isEmpty) return;
+                          final id =
+                              DateTime.now().millisecondsSinceEpoch.toString();
+                          final kw = double.tryParse(powerController.text.trim());
+                          ref.read(vehiclesProvider.notifier).addVehicle(
+                                VehicleProfile(
+                                  id: id,
+                                  brand: selectedBrand,
+                                  model: model,
+                                  year: yearController.text.trim().isEmpty
+                                      ? 'Noma\'lum'
+                                      : yearController.text.trim(),
+                                  connectorType: selectedConnector,
+                                  maxPowerKw: kw,
+                                ),
+                              );
+                          ref.read(activeVehicleIdProvider.notifier).select(id);
+                          Navigator.pop(ctx);
+                        },
+                        child: Text(_tr(lang, 'Saqlash', 'Сохранить', 'Save Vehicle')),
+                      ),
                     ),
                   ],
                 ),

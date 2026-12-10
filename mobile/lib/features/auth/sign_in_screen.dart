@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_provider.dart';
+import '../../core/l10n/app_strings.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -25,12 +26,27 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     super.dispose();
   }
 
-  Future<void> _submitEmail() async {
+  String _tr(AppLanguage lang, String uz, String ru, String en) {
+    return switch (lang) {
+      AppLanguage.uz => uz,
+      AppLanguage.ru => ru,
+      AppLanguage.en => en,
+    };
+  }
+
+  Future<void> _submitEmail(AppLanguage lang) async {
     setState(() => _error = null);
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
     if (email.isEmpty || pass.length < 8) {
-      setState(() => _error = 'Enter a valid email and password (min 8 chars).');
+      setState(() {
+        _error = _tr(
+          lang,
+          'To\'g\'ri email va kamida 8 belgili parol kiriting.',
+          'Введите корректный email и пароль (мин. 8 символов).',
+          'Enter a valid email and password (min 8 chars).',
+        );
+      });
       return;
     }
     try {
@@ -46,7 +62,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               password: pass,
             );
       }
-      if (mounted) context.pop();
+      if (mounted) context.go('/map');
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     }
@@ -55,19 +71,35 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
+    final lang = ref.watch(appLanguageProvider);
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isRegister ? 'Create Account' : 'Sign In')),
+      appBar: AppBar(
+        title: Text(
+          _isRegister
+              ? _tr(lang, 'Ro\'yxatdan o\'tish', 'Регистрация', 'Create Account')
+              : _tr(lang, 'Tizimga kirish', 'Вход', 'Sign In'),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text(
-            'Sync across devices',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          Text(
+            _isRegister
+                ? _tr(lang, 'Yangi hisob yaratish', 'Создать аккаунт', 'Create your account')
+                : _tr(lang, 'Hisobingizga kiring', 'Войдите в аккаунт', 'Sign in to your account'),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Optional account for syncing favorites, vehicles, reviews, and station reports.',
+          Text(
+            _tr(
+              lang,
+              'Sevimli stansiyalar va avtomobillaringizni saqlash uchun ixtiyoriy hisob.',
+              'Необязательный аккаунт для сохранения избранного и автомобилей.',
+              'Optional account for syncing favorites and vehicles.',
+            ),
+            style: TextStyle(color: colors.onSurface.withValues(alpha: 0.7)),
           ),
           const SizedBox(height: 20),
           if (_error != null) ...[
@@ -84,9 +116,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           if (_isRegister) ...[
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Full Name (optional)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _tr(lang, 'Ismingiz (ixtiyoriy)', 'Имя (необязательно)', 'Full Name (optional)'),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
             const SizedBox(height: 12),
@@ -94,65 +126,87 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           TextField(
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Email',
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _passCtrl,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Password (min 8 chars)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: _tr(lang, 'Parol (kamida 8 belgi)', 'Пароль (мин. 8 символов)', 'Password (min 8 chars)'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: auth.isLoading ? null : _submitEmail,
-            child: Text(
-              auth.isLoading
-                  ? 'Please wait...'
-                  : (_isRegister ? 'Create Account' : 'Continue with Email'),
+          SizedBox(
+            height: 50,
+            child: FilledButton(
+              onPressed: auth.isLoading ? null : () => _submitEmail(lang),
+              child: Text(
+                auth.isLoading
+                    ? _tr(lang, 'Kuting...', 'Подождите...', 'Please wait...')
+                    : (_isRegister
+                        ? _tr(lang, 'Ro\'yxatdan o\'tish', 'Зарегистрироваться', 'Create Account')
+                        : _tr(lang, 'Kirish', 'Войти', 'Sign In')),
+              ),
             ),
           ),
+          const SizedBox(height: 6),
           TextButton(
             onPressed: () => setState(() => _isRegister = !_isRegister),
             child: Text(
               _isRegister
-                  ? 'Already have an account? Sign In'
-                  : 'New here? Create an account',
+                  ? _tr(lang, 'Hisobingiz bormi? Kirish', 'Уже есть аккаунт? Войти', 'Already have an account? Sign In')
+                  : _tr(lang, 'Yangi foydalanuvchimisiz? Ro\'yxatdan o\'tish', 'Нет аккаунта? Регистрация', 'New here? Create an account'),
             ),
           ),
           const Divider(height: 28),
-          OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Google OAuth requires Google Client ID in Stage 6 release.'),
-                ),
-              );
-            },
-            icon: const Icon(Icons.g_mobiledata, size: 28),
-            label: const Text('Continue with Google'),
+          SizedBox(
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(_tr(
+                      lang,
+                      'Google bilan kirish chiqarish bosqichida (Google Client ID bilan) yoqiladi.',
+                      'Вход через Google будет включён на этапе релиза.',
+                      'Google OAuth requires Google Client ID at release.',
+                    )),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.g_mobiledata, size: 28),
+              label: Text(_tr(lang, 'Google bilan kirish', 'Войти через Google', 'Continue with Google')),
+            ),
           ),
           const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Sign in with Apple requires Apple Developer ID on macOS/Xcode.'),
-                ),
-              );
-            },
-            icon: const Icon(Icons.apple),
-            label: const Text('Sign in with Apple'),
+          SizedBox(
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(_tr(
+                      lang,
+                      'Apple bilan kirish iOS/Xcode chiqarish bosqichida yoqiladi.',
+                      'Вход через Apple будет включён при сборке iOS в Xcode.',
+                      'Sign in with Apple requires macOS/Xcode at iOS release.',
+                    )),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.apple),
+              label: Text(_tr(lang, 'Apple bilan kirish', 'Войти через Apple', 'Sign in with Apple')),
+            ),
           ),
           const SizedBox(height: 16),
           TextButton(
-            onPressed: () => context.pop(),
-            child: const Text('Continue as Guest'),
+            onPressed: () => context.go('/map'),
+            child: Text(_tr(lang, 'Mehmon sifatida davom etish', 'Продолжить как гость', 'Continue as Guest')),
           ),
         ],
       ),

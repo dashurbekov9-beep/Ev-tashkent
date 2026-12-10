@@ -8,6 +8,14 @@ import '../../core/theme/app_theme.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  String _tr(AppLanguage lang, String uz, String ru, String en) {
+    return switch (lang) {
+      AppLanguage.uz => uz,
+      AppLanguage.ru => ru,
+      AppLanguage.en => en,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
@@ -136,7 +144,12 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => _showInfoDialog(
                     context,
                     s.about,
-                    'EV TASHKENT is a completely free electric vehicle charging station discovery app for Tashkent, Uzbekistan. We never process charging payments or charge user fees.',
+                    _tr(
+                      lang,
+                      'EV TASHKENT — Toshkent shahridagi elektromobil quvvatlash stansiyalarini topish uchun 100% bepul ilova. Ilova orqali hech qanday to\'lov olinmaydi.',
+                      'EV TASHKENT — полностью бесплатное приложение для поиска зарядных станций в Ташкенте. Приложение не принимает оплату за зарядку.',
+                      'EV TASHKENT is a 100% free EV charging station discovery app for Tashkent. We never process charging payments or charge user fees.',
+                    ),
                     s.close,
                   ),
                 ),
@@ -147,7 +160,12 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => _showInfoDialog(
                     context,
                     s.privacy,
-                    'Guest preferences and favorites stay locally on your device. Location permission is optional and never required to browse the map.',
+                    _tr(
+                      lang,
+                      'Mehmon rejimida saqlangan stansiyalar va sozlamalar faqat sizning qurilmangizda saqlanadi. Joylashuv ruxsati ixtiyoriy.',
+                      'В гостевом режиме избранные станции и настройки хранятся только на вашем устройстве. Доступ к геолокации необязателен.',
+                      'Guest preferences and favorites stay locally on your device. Location permission is optional.',
+                    ),
                     s.close,
                   ),
                 ),
@@ -158,7 +176,12 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => _showInfoDialog(
                     context,
                     s.terms,
-                    'Charging tariffs and payment methods are informational only. Payments are made directly at physical charging stations.',
+                    _tr(
+                      lang,
+                      'Stansiyalar haqidagi ma\'lumotlar tanishish uchun beriladi. Quvvatlash to\'lovlari bevosita stansiyaning o\'zida amalga oshiriladi.',
+                      'Информация о станциях носит справочный характер. Оплата производится непосредственно на самой станции.',
+                      'Station information is informational only. Payments are made directly at physical stations.',
+                    ),
                     s.close,
                   ),
                 ),

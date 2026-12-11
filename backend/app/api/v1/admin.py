@@ -1,4 +1,4 @@
-﻿from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -122,11 +122,17 @@ def _upsert_station_extras(
     dc_price_uzs: int | None,
 ):
     if connector_code:
-        conn = db.query(Connector).filter(Connector.code.ilike(connector_code.strip())).first()
+        raw_code = connector_code.strip()
+        norm_code = raw_code.lower().replace(" ", "_")
+        conn = (
+            db.query(Connector)
+            .filter((Connector.code.ilike(norm_code)) | (Connector.code.ilike(raw_code)))
+            .first()
+        )
         if not conn:
             conn = Connector(
-                code=connector_code.strip().lower().replace(" ", "_"),
-                display_name=connector_code.strip(),
+                code=norm_code,
+                display_name=raw_code,
             )
             db.add(conn)
             db.flush()

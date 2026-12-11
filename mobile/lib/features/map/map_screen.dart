@@ -303,7 +303,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         animation: const MapAnimation(type: MapAnimationType.smooth, duration: 0.6),
       );
       if (mounted) {
-        _showStationSheet(nearest, lang);
+        await _buildInAppRoute(nearest, lang);
+        if (mounted) _showStationSheet(nearest, lang);
       }
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -420,10 +421,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   void _showStationSheet(Station station, AppLanguage lang) {
     showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      barrierColor: Colors.black26,
+      showDragHandle: false,
       builder: (sheetContext) {
         return Consumer(
           builder: (context, ref, _) {
@@ -432,106 +435,129 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             final colors = Theme.of(context).colorScheme;
 
             return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+              padding: EdgeInsets.fromLTRB(
+                12,
+                0,
+                12,
+                MediaQuery.of(context).padding.bottom + 90,
+              ),
+              child: GlassBox(
+                borderRadius: 26,
+                blur: 28,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.ev_station, size: 26),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              station.name,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              station.address,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: colors.onSurface.withValues(alpha: 0.7),
-                              ),
-                            ),
-                            if (station.connectors.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: station.connectors.map((c) {
-                                  final kw = c.powerKw != null ? ' • ${c.powerKw!.toStringAsFixed(0)} kW' : '';
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: colors.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: colors.outline),
-                                    ),
-                                    child: Text(
-                                      '${c.type} (${c.currentType}$kw)',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          isFav ? Icons.bookmark : Icons.bookmark_border,
-                        ),
-                        onPressed: () => ref
-                            .read(favoritesProvider.notifier)
-                            .toggle(station.id),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      if (station.latitude != null && station.longitude != null)
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () {
-                              Navigator.of(sheetContext).pop();
-                              _buildInAppRoute(station, lang);
-                            },
-                            icon: const Icon(Icons.directions),
-                            label: Text(_tr(lang, 'Marshrut', 'Маршрут', 'Route')),
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: colors.onSurface.withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                      if (station.latitude != null && station.longitude != null)
-                        const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.of(sheetContext).pop();
-                            context.push('/station/${station.id}');
-                          },
-                          icon: const Icon(Icons.info_outline),
-                          label: Text(_tr(lang, 'Batafsil', 'Подробнее', 'Details')),
-                        ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.ev_station, size: 26, color: Color(0xFF10B981)),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  station.name,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  station.address,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: colors.onSurface.withValues(alpha: 0.72),
+                                  ),
+                                ),
+                                if (station.connectors.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: station.connectors.map((c) {
+                                      final kw = c.powerKw != null ? ' • ${c.powerKw!.toStringAsFixed(0)} kW' : '';
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: colors.surface.withValues(alpha: 0.55),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: colors.outline.withValues(alpha: 0.45)),
+                                        ),
+                                        child: Text(
+                                          '${c.type} (${c.currentType}$kw)',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              isFav ? Icons.bookmark : Icons.bookmark_border,
+                            ),
+                            onPressed: () => ref
+                                .read(favoritesProvider.notifier)
+                                .toggle(station.id),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          if (station.latitude != null && station.longitude != null)
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () {
+                                  Navigator.of(sheetContext).pop();
+                                  _buildInAppRoute(station, lang);
+                                },
+                                icon: const Icon(Icons.directions),
+                                label: Text(_tr(lang, 'Marshrut', 'Маршрут', 'Route')),
+                              ),
+                            ),
+                          if (station.latitude != null && station.longitude != null)
+                            const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(sheetContext).pop();
+                                context.push('/station/${station.id}');
+                              },
+                              icon: const Icon(Icons.info_outline),
+                              label: Text(_tr(lang, 'Batafsil', 'Подробнее', 'Details')),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -906,24 +932,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     if (!kIsWeb && !_showList)
                       Positioned(
                         left: 16,
-                        bottom: 20,
-                        child: FloatingActionButton.extended(
-                          heroTag: 'nearest_station',
-                          backgroundColor: const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
-                          elevation: 3,
-                          onPressed: _locating ? null : () => _goToNearestStation(lang),
-                          icon: const Icon(Icons.near_me_rounded, size: 20),
-                          label: Text(_tr(lang, 'Eng yaqini', 'Ближайшая', 'Nearest')),
-                        ),
-                      ),
-                    if (!kIsWeb && !_showList)
-                      Positioned(
-                        left: 16,
-                        bottom: 18,
+                        bottom: MediaQuery.of(context).padding.bottom + 90,
                         child: GlassBox(
                           borderRadius: 24,
-                          tint: const Color(0xFF10B981).withValues(alpha: 0.42),
+                          tint: const Color(0xFF10B981).withValues(alpha: 0.68),
                           child: InkWell(
                             onTap: _locating ? null : () => _goToNearestStation(lang),
                             child: Padding(
@@ -950,7 +962,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     if (!kIsWeb)
                       Positioned(
                         right: 16,
-                        bottom: 18,
+                        bottom: MediaQuery.of(context).padding.bottom + 90,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [

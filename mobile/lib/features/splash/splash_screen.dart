@@ -1,5 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,11 +13,15 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted) {
-        context.go('/onboarding');
-      }
-    });
+    _navigate();
+  }
+
+  Future<void> _navigate() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool('seen_onboarding') ?? false;
+    await Future.delayed(const Duration(milliseconds: 1000));
+    if (!mounted) return;
+    context.go(seen ? '/map' : '/onboarding');
   }
 
   @override

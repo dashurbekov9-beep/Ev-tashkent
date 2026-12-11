@@ -158,6 +158,61 @@ class StationDetailsScreen extends ConsumerWidget {
     );
   }
 
+  void _showTopCloudToast(BuildContext context, String message) {
+    final overlay = Overlay.of(context);
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (ctx) => Positioned(
+        top: MediaQuery.of(ctx).padding.top + 12,
+        left: 16,
+        right: 16,
+        child: Dismissible(
+          key: UniqueKey(),
+          direction: DismissDirection.up,
+          onDismissed: (_) {
+            if (entry.mounted) entry.remove();
+          },
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_done_rounded, color: Colors.white, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    Future.delayed(const Duration(seconds: 3), () {
+      if (entry.mounted) entry.remove();
+    });
+  }
   void _showReportSheet(BuildContext context, WidgetRef ref, String stationId, AppLanguage lang) {
     final auth = ref.read(authProvider);
     if (!auth.isAuthenticated) {
@@ -238,14 +293,13 @@ class StationDetailsScreen extends ConsumerWidget {
                             }, token: auth.token);
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(_tr(
-                                    lang,
-                                    'Shikoyatingiz yuborildi. Rahmat!',
-                                    'Жалоба отправлена. Спасибо!',
-                                    'Report submitted. Thank you!',
-                                  )),
+                              _showTopCloudToast(
+                                context,
+                                _tr(
+                                  lang,
+                                  'Shikoyatingiz yuborildi. Rahmat!',
+                                  'Жалоба отправлена. Спасибо!',
+                                  'Report submitted. Thank you!',
                                 ),
                               );
                             }

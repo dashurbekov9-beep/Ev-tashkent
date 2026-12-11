@@ -1,3 +1,5 @@
+import '../../core/widgets/glass_box.dart';
+import '../../core/models/vehicle.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
@@ -238,6 +240,75 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
   }
 
+  Future<void> _goToNearestStation(AppLanguage lang) async {
+    if (_locating) return;
+    final allStations = ref.read(stationsProvider).value ?? [];
+    final withCoords = allStations
+        .where((s) => s.latitude != null && s.longitude != null)
+        .toList();
+    if (withCoords.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_tr(lang, 'Stansiyalar topilmadi.', 'Станции не найдены.', 'No stations found.'))),
+        );
+      }
+      return;
+    }
+
+    setState(() => _locating = true);
+    try {
+      final pos = await _ensurePosition(lang);
+      if (pos == null) return;
+
+      final activeId = ref.read(activeVehicleIdProvider);
+      final vehicles = ref.read(vehiclesProvider);
+      String? activeConn;
+      for (final v in vehicles) {
+        if (v.id == activeId && v.connectorType != 'Noma\'lum') {
+          activeConn = v.connectorType.toLowerCase();
+          break;
+        }
+      }
+
+      var pool = withCoords;
+      if (activeConn != null) {
+        final matched = withCoords
+            .where((s) => s.connectors.any((c) => c.type.toLowerCase().contains(activeConn!)))
+            .toList();
+        if (matched.isNotEmpty) pool = matched;
+      }
+
+      Station nearest = pool.first;
+      double bestDist = Geolocator.distanceBetween(
+        pos.latitude,
+        pos.longitude,
+        nearest.latitude!,
+        nearest.longitude!,
+      );
+      for (final s in pool.skip(1)) {
+        final d = Geolocator.distanceBetween(pos.latitude, pos.longitude, s.latitude!, s.longitude!);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = s;
+        }
+      }
+
+      await _mapController?.moveCamera(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: Point(latitude: nearest.latitude!, longitude: nearest.longitude!),
+            zoom: 15.0,
+          ),
+        ),
+        animation: const MapAnimation(type: MapAnimationType.smooth, duration: 0.6),
+      );
+      if (mounted) {
+        _showStationSheet(nearest, lang);
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
   Future<void> _zoom(bool zoomIn) async {
     if (_mapController == null) return;
     final current = await _mapController!.getCameraPosition();
@@ -528,7 +599,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: !_showList
+          ? null
+          : AppBar(
         title: const Text(
           'EV TASHKENT',
           style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.0),
@@ -553,8 +626,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          if (_showList)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: InkWell(
               onTap: () => context.go('/search'),
               borderRadius: BorderRadius.circular(14),
@@ -674,10 +748,68 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         mapObjects: mapObjects,
                       ),
                     Positioned(
-                      top: 12,
+                      top: MediaQuery.of(context).padding.top + 8,
                       left: 0,
                       right: 0,
-                      child: _activeRouteStation != null
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: GlassBox(
+                              borderRadius: 20,
+                              blur: 20,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(20),
+                                      onTap: () => context.go('/search'),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.bolt_rounded, color: Color(0xFF10B981), size: 22),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                _tr(
+                                                  lang,
+                                                  'EV TASHKENT · Qidirish...',
+                                                  'EV TASHKENT · Поиск...',
+                                                  'EV TASHKENT · Search...',
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: colors.onSurface.withValues(alpha: 0.75),
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: _tr(lang, 'Yangilash', 'Обновить', 'Refresh'),
+                                    icon: const Icon(Icons.refresh, size: 20),
+                                    onPressed: () {
+                                      ref.invalidate(stationsProvider);
+                                      ref.invalidate(showExtraDetailsProvider);
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: _tr(lang, 'Ro\'yxat', 'Список', 'List'),
+                                    icon: const Icon(Icons.list_alt_outlined, size: 20),
+                                    onPressed: () => setState(() => _showList = true),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _activeRouteStation != null
                           ? Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: Container(
@@ -766,13 +898,59 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 }).toList(),
                               ),
                             ),
+                        ],
+                      ),
                     ),
                     if (_routing)
                       const Center(child: CircularProgressIndicator()),
+                    if (!kIsWeb && !_showList)
+                      Positioned(
+                        left: 16,
+                        bottom: 20,
+                        child: FloatingActionButton.extended(
+                          heroTag: 'nearest_station',
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                          elevation: 3,
+                          onPressed: _locating ? null : () => _goToNearestStation(lang),
+                          icon: const Icon(Icons.near_me_rounded, size: 20),
+                          label: Text(_tr(lang, 'Eng yaqini', 'Ближайшая', 'Nearest')),
+                        ),
+                      ),
+                    if (!kIsWeb && !_showList)
+                      Positioned(
+                        left: 16,
+                        bottom: 18,
+                        child: GlassBox(
+                          borderRadius: 24,
+                          tint: const Color(0xFF10B981).withValues(alpha: 0.42),
+                          child: InkWell(
+                            onTap: _locating ? null : () => _goToNearestStation(lang),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.near_me_rounded, size: 20, color: Colors.white),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _tr(lang, 'Eng yaqini', 'Ближайшая', 'Nearest'),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (!kIsWeb)
                       Positioned(
                         right: 16,
-                        bottom: 20,
+                        bottom: 18,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
